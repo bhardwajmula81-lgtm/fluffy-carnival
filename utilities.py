@@ -9,6 +9,24 @@ import getpass
 import datetime
 import subprocess
 from config import *
+try:
+    from config import _atomic_write_config
+except Exception:
+    def _atomic_write_config(config_obj, path):
+        tmp = "{}.tmp.{}".format(path, os.getpid())
+        with open(tmp, 'w') as f:
+            config_obj.write(f)
+            try:
+                f.flush()
+                os.fsync(f.fileno())
+            except Exception:
+                pass
+        os.replace(tmp, path)
+try:
+    from debug_log import debug_log
+except Exception:
+    def debug_log(context, exc=None):
+        pass
 
 def convert_kst_to_ist_str(time_str):
     if not time_str or time_str == "N/A": return time_str
@@ -42,7 +60,11 @@ def get_user_email(username):
     if not username or username == "Unknown": return ""
     if "@" in username: return username
     try:
-        res = subprocess.check_output([USER_INFO_UTIL, '-a', username], stderr=subprocess.DEVNULL).decode('utf-8')
+        timeout_sec = int(globals().get("USER_INFO_TIMEOUT_SEC", 5) or 5)
+        res = subprocess.check_output(
+            [USER_INFO_UTIL, '-a', username],
+            stderr=subprocess.DEVNULL,
+            timeout=timeout_sec).decode('utf-8', errors='ignore')
         fields = res.split(',')
         if len(fields) >= 9:
             email = fields[8].strip()
@@ -50,7 +72,10 @@ def get_user_email(username):
                 return email
         match = re.search(r'[\w\.-]+@[\w\.-]+\.\w+', res)
         if match: return match.group(0)
-    except: pass
+    except subprocess.TimeoutExpired as e:
+        debug_log("utilities: user_info timeout for {}".format(username), e)
+    except Exception as e:
+        debug_log("utilities: user_info lookup failed for {}".format(username), e)
     return ""
 
 def get_partition_space(path_str):
@@ -92,8 +117,8 @@ def get_fm_info(report_path):
     try:
         with open(report_path, 'r', encoding='utf-8', errors='ignore') as f:
             for line in f:
-                if "No failing compare points" in line: return "PASS"
-                m = re.search(r'(\d+)\s+Failing compare points', line)
+                if re.search(r'No\s+failing\s+compare\s+points?', line, re.IGNORECASE): return "PASS"
+                m = re.search(r'(\d+)\s+Failing\s+compare\s+points?', line, re.IGNORECASE)
                 if m: return f"{m.group(1)} FAILS"
     except: pass
     return "ERR"
@@ -182,9 +207,9 @@ def save_mail_users_config(new_users):
         existing.update(new_users)
         if not mail_config.has_section('KNOWN_USERS'): mail_config.add_section('KNOWN_USERS')
         mail_config.set('KNOWN_USERS', 'users', ', '.join(sorted(existing)))
-        with open(MAIL_USERS_FILE, 'w') as f:
-            mail_config.write(f)
-    except: pass
+        _atomic_write_config(mail_config, MAIL_USERS_FILE)
+    except Exception as e:
+        debug_log("utilities: save mail users failed", e)
 
 def get_all_known_mail_users():
     try:
