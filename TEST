@@ -1,0 +1,3 @@
+./bin/python3 -B -c 'import glob, importlib.util; p=glob.glob("lib/python3.10/lib-dynload/_sqlite3*failed.so")[0]; s=importlib.util.spec_from_file_location("_sqlite3",p); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.sqlite_version)'
+
+
