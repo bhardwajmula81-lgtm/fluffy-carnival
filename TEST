@@ -10,3 +10,24 @@ Run this as a single command:
 env LD_PRELOAD=/usr/lib64/libsqlite3.so.0 ./bin/python3 -B -c 'import glob,importlib.util; p=glob.glob("lib/python3.10/lib-dynload/_sqlite3*failed.so")[0]; s=importlib.util.spec_from_file_location("_sqlite3",p); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.sqlite_version)'
 Expected output:
 3.26.0
+
+Step 1 — Restore the SQLite extension
+From your Python installation directory:
+cd /user/s5khpmsp.fe1/s5khpmsp/Python_install/Python-3.10.22
+cd lib/python3.10/lib-dynload/
+Create a symbolic link while preserving the original file:
+ln -s _sqlite3.cpython-310-x86_64-linux-gnu_failed.so _sqlite3.cpython-310-x86_64-linux-gnu.so
+If this Python installation is shared with other users, use a private directory for the link instead.
+Step 2 — Verify SQLite
+cd ../../..
+env LD_PRELOAD=/usr/lib64/libsqlite3.so.0 ./bin/python3 -c "import sqlite3; print(sqlite3.sqlite_version)"
+Expected output:
+3.26.0
+Step 3 — Launch Flow Pulse
+Navigate to your dashboard directory and run:
+env LD_PRELOAD=/usr/lib64/libsqlite3.so.0 /user/s5khpmsp.fe1/s5khpmsp/Python_install/Python-3.10.22/bin/python3 preflight.py
+If preflight passes, launch the dashboard:
+env LD_PRELOAD=/usr/lib64/libsqlite3.so.0 /user/s5khpmsp.fe1/s5khpmsp/Python_install/Python-3.10.22/bin/python3 main.py &
+My recommendation
+Once the dashboard launches successfully, we can create a dedicated flow_pulse launcher so that you only need to type:
+./flow_pulse &
