@@ -1,3 +1,12 @@
 ./bin/python3 -B -c 'import glob, importlib.util; p=glob.glob("lib/python3.10/lib-dynload/_sqlite3*failed.so")[0]; s=importlib.util.spec_from_file_location("_sqlite3",p); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.sqlite_version)'
 
 
+ldd lib/python3.10/lib-dynload/_sqlite3*failed.so | grep sqlite
+Step 2 — Check the system SQLite library
+ls -l /usr/lib64/libsqlite3.so*
+nm -D /usr/lib64/libsqlite3.so.0 | grep sqlite3_trace_v2
+Step 3 — Temporarily force Python to use system SQLite
+Run this as a single command:
+env LD_PRELOAD=/usr/lib64/libsqlite3.so.0 ./bin/python3 -B -c 'import glob,importlib.util; p=glob.glob("lib/python3.10/lib-dynload/_sqlite3*failed.so")[0]; s=importlib.util.spec_from_file_location("_sqlite3",p); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.sqlite_version)'
+Expected output:
+3.26.0
